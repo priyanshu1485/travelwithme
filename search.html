@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search Popular Places</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <style>
+    body {
+      background: linear-gradient(135deg, #6b7280, #1e3a8a);
+      min-height: 100vh;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 4rem auto;
+      padding: 2rem;
+      height: 100px;
+    }
+    .search-bar {
+      transition: all 0.3s ease;
+      transform: scale(1);
+    }
+    .search-bar:hover {
+      transform: scale(1.05);
+    }
+    .search-bar input {
+      transition: box-shadow 0.3s ease, transform 0.3s ease;
+    }
+    .search-bar input:focus {
+      box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+      transform: scale(1.02);
+    }
+    .search-btn {
+      transition: transform 0.2s ease, background-color 0.3s ease;
+      animation: pulse 2s infinite;
+    }
+    .search-btn:hover {
+      transform: translateY(-2px);
+      background-color: #2563eb;
+      animation-play-state: paused;
+    }
+    .place-card {
+      transition: transform 0.3s ease, box-shadow 0.3s ease, opacity 0.5s ease;
+      opacity: 0;
+      transform: translateY(20px);
+
+    }
+    .place-card.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .place-card:hover {
+      transform: translateY(-10px);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+    }
+    .place-card img {
+      transition: transform 0.5s ease;
+    }
+    .place-card:hover img {
+      transform: scale(1.05);
+    }
+    .loading-spinner {
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+    .parallax-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: url('https://source.unsplash.com/random/1920x1080?travel') no-repeat center center;
+      background-size: cover;
+      opacity: 0.1;
+      z-index: -1;
+      transform: translateZ(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="parallax-bg"></div>
+  <div class="container">
+    <h1 class="text-4xl font-bold text-white text-center mb-8 tracking-tight animate-fade-in">Explore Popular Destinations</h1>
+    <div class="search-bar flex justify-center mb-8">
+      <input 
+        type="text" 
+        id="cityInput" 
+        placeholder="Enter city (e.g., Delhi)" 
+        class="w-full max-w-md p-4 rounded-l-lg border-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/90 backdrop-blur-sm text-gray-800 placeholder-gray-400"
+      >
+      <button 
+        id="searchBtn" 
+        class="search-btn px-6 py-4 bg-blue-600 text-white rounded-r-lg font-medium hover:bg-blue-700"
+      >
+        Search
+      </button>
+    </div>
+    <p id="loading" class="hidden text-white text-center mb-4">
+      <svg class="loading-spinner inline-block w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12a8 8 0 0116 0"></path>
+      </svg>
+      Loading...
+    </p>
+    <p id="error" class="hidden text-red-400 text-center mb-4 font-medium"></p>
+    <div id="placesContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+  </div>
+
+  <script>
+    const searchBtn = document.getElementById("searchBtn");
+    const cityInput = document.getElementById("cityInput");
+    const placesContainer = document.getElementById("placesContainer");
+    const loadingText = document.getElementById("loading");
+    const errorText = document.getElementById("error");
+
+    searchBtn.addEventListener("click", async () => {
+      const city = cityInput.value.trim();
+      if (!city) return;
+
+      placesContainer.innerHTML = "";
+      errorText.classList.add("hidden");
+      loadingText.classList.remove("hidden");
+
+      try {
+        const res = await fetch(`http://localhost:3000/search-places?city=${encodeURIComponent(city)}`);
+        const data = await res.json();
+
+        loadingText.classList.add("hidden");
+
+        if (!data.success || data.places.length === 0) {
+          errorText.textContent = data.message || "No places found";
+          errorText.classList.remove("hidden");
+          return;
+        }
+
+        data.places.forEach((place, index) => {
+          const card = document.createElement("div");
+          card.className = "place-card bg-white rounded-xl overflow-hidden shadow-lg";
+          
+          card.innerHTML = `
+            ${place.image ? `<img src="${place.image}" alt="${place.name}" class="w-full h-48 object-cover"/>` : ""}
+            <div class="p-4">
+              <h2 class="text-lg font-semibold text-gray-800">${place.name}</h2>
+              <p class="text-gray-600 text-sm">${place.address}</p>
+              ${place.rating ? `<p class="text-yellow-500 text-sm mt-1">⭐ ${place.rating}</p>` : ""}
+            </div>
+          `;
+
+          placesContainer.appendChild(card);
+          
+          // Trigger fade-in animation with slight delay for each card
+          setTimeout(() => {
+            card.classList.add("visible");
+          }, index * 100);
+        });
+
+      } catch (err) {
+        loadingText.classList.add("hidden");
+        errorText.textContent = "Failed to fetch places";
+        errorText.classList.remove("hidden");
+        console.error(err);
+      }
+    });
+
+    // Parallax effect on scroll
+    window.addEventListener("scroll", () => {
+      const parallax = document.querySelector(".parallax-bg");
+      parallax.style.transform = `translateY(${window.scrollY * 0.5}px)`;
+    });
+  </script>
+</body>
+</html>
